@@ -1,0 +1,379 @@
+case_id,category,symptom,topology,packet_tracer_notes,show_outputs,expected_fault,osi_layer,concept,severity,expected_next_command,expected_fix
+CASE-001,VLAN,"PC1 in Sales VLAN cannot communicate with PC2 in Sales VLAN on a different switch","Two switches (SW1, SW2) connected via trunk link. PC1 on SW1 Fa0/1 (VLAN 10), PC2 on SW2 Fa0/1 (VLAN 10).","Ping from PC1 to PC2 fails. Both PCs have correct IP addresses in 192.168.10.0/24 subnet.","SW1#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- ----------------------------
+1    default                          active    Fa0/2-24
+10   Sales                            active    Fa0/1
+
+SW1#show interfaces trunk
+Port        Mode         Encapsulation  Status        Native vlan
+Fa0/24      on           802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Fa0/24      1-9,11-4094
+
+SW2#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- ----------------------------
+1    default                          active    Fa0/2-24
+10   Sales                            active    Fa0/1","VLAN 10 is not allowed on the trunk link between SW1 and SW2",Layer 2,VLAN Trunking,High,"show interfaces trunk on both switches","SW1(config)#interface Fa0/24
+SW1(config-if)#switchport trunk allowed vlan add 10"
+CASE-002,VLAN,"PC in VLAN 20 cannot reach any other device","Single switch SW1. PC1 on Fa0/5 should be in VLAN 20 (Marketing).","Ping from PC1 to default gateway fails. PC1 has IP 192.168.20.10/24, gateway 192.168.20.1.","SW1#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- ----------------------------
+1    default                          active    Fa0/1-4, Fa0/5, Fa0/6-24
+20   Marketing                        active    
+
+SW1#show interfaces Fa0/5 switchport
+Name: Fa0/5
+Switchport: Enabled
+Administrative Mode: dynamic auto
+Operational Mode: static access
+Access Mode VLAN: 1 (default)","Port Fa0/5 is assigned to VLAN 1 instead of VLAN 20",Layer 2,VLAN Port Assignment,High,"show interfaces Fa0/5 switchport","SW1(config)#interface Fa0/5
+SW1(config-if)#switchport mode access
+SW1(config-if)#switchport access vlan 20"
+CASE-003,VLAN,"Inter-VLAN routing is not working between VLAN 10 and VLAN 30","Router-on-a-stick topology. Router R1 Gi0/0 connected to SW1 Fa0/24. VLAN 10 (192.168.10.0/24) and VLAN 30 (192.168.30.0/24).","PCs in VLAN 10 can ping each other but cannot reach PCs in VLAN 30.","R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     unassigned      YES unset  up                    up
+GigabitEthernet0/0.10  192.168.10.1    YES manual up                    up
+GigabitEthernet0/0.30  unassigned      YES unset  up                    up
+
+R1#show running-config interface Gi0/0.30
+interface GigabitEthernet0/0.30
+ encapsulation dot1Q 30
+ no ip address","Sub-interface Gi0/0.30 is missing its IP address configuration",Layer 3,Inter-VLAN Routing,High,"show running-config interface Gi0/0.30","R1(config)#interface Gi0/0.30
+R1(config-subif)#ip address 192.168.30.1 255.255.255.0"
+CASE-004,VLAN,"New VLAN 50 created on SW1 but devices in VLAN 50 on SW2 are unreachable","Two switches connected via trunk. VLAN 50 exists on SW1 but not created on SW2.","PCs on SW1 in VLAN 50 can communicate with each other but not with PCs on SW2 port assigned to VLAN 50.","SW1#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- ----------------------------
+1    default                          active    Fa0/6-24
+50   Engineering                      active    Fa0/1-5
+
+SW2#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- ----------------------------
+1    default                          active    Fa0/1-24
+
+SW2#show interfaces trunk
+Port        Mode         Encapsulation  Status        Native vlan
+Fa0/24      on           802.1q         trunking      1
+Port        Vlans allowed on trunk
+Fa0/24      1-4094","VLAN 50 does not exist on SW2",Layer 2,VLAN Configuration,High,"show vlan brief on SW2","SW2(config)#vlan 50
+SW2(config-vlan)#name Engineering
+SW2(config)#interface range Fa0/1-5
+SW2(config-if-range)#switchport access vlan 50"
+CASE-005,Gateway,"PC1 can ping other local devices but cannot reach the internet or other subnets","Simple LAN: PC1 (192.168.1.10/24) connected to SW1, SW1 uplinked to Router R1 (192.168.1.1/24). R1 has default route to ISP.","PC1 can ping 192.168.1.1 (router) but cannot ping 10.0.0.1 (remote server). Traceroute stops at first hop.","PC1> ipconfig
+IP Address: 192.168.1.10
+Subnet Mask: 255.255.255.0
+Default Gateway: 192.168.1.100
+
+R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up","PC1 default gateway is set to 192.168.1.100 instead of 192.168.1.1",Layer 3,Default Gateway,Medium,"ipconfig on PC1","On PC1: Set default gateway to 192.168.1.1 via IP Configuration or DHCP"
+CASE-006,Gateway,"Host cannot reach any device outside its subnet","PC1 (172.16.10.50/24) gateway configured as 172.16.20.1 which is on a different subnet.","Ping to local hosts works. Ping to 172.16.20.x and beyond fails.","PC1> ipconfig
+IP Address: 172.16.10.50
+Subnet Mask: 255.255.255.0
+Default Gateway: 172.16.20.1
+
+R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     172.16.10.1     YES manual up                    up
+GigabitEthernet0/1     172.16.20.1     YES manual up                    up","Default gateway 172.16.20.1 is not in the same subnet as PC1 (172.16.10.0/24). Should be 172.16.10.1",Layer 3,Gateway Subnet Mismatch,High,"ipconfig on PC1 and show ip interface brief on R1","On PC1: Change default gateway to 172.16.10.1"
+CASE-007,Gateway,"All PCs on subnet 10.10.10.0/24 can ping each other but none can reach the router","Router R1 Gi0/0 is configured with 10.10.10.1/24 but interface is administratively down.","Ping from any PC to 10.10.10.1 fails. PCs can ping each other.","R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     10.10.10.1      YES manual administratively down down
+GigabitEthernet0/1     203.0.113.1     YES manual up                    up","Router interface Gi0/0 is administratively shut down",Layer 1,Interface Status,High,"show ip interface brief on R1","R1(config)#interface Gi0/0
+R1(config-if)#no shutdown"
+CASE-008,DHCP,"PCs are not receiving IP addresses from DHCP server","Router R1 acting as DHCP server for 192.168.5.0/24. PCs connected via SW1.","PCs show APIPA addresses (169.254.x.x). R1 has DHCP pool configured.","R1#show running-config | section dhcp
+ip dhcp excluded-address 192.168.5.1 192.168.5.10
+ip dhcp pool LAN_POOL
+ network 192.168.5.0 255.255.255.0
+ default-router 192.168.5.1
+ dns-server 8.8.8.8
+
+R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.5.1     YES manual up                    up
+
+R1#show ip dhcp binding
+(no bindings)
+
+R1#show ip dhcp pool
+Pool LAN_POOL :
+ Utilization mark (high/low)    : 100 / 0
+ Total addresses               : 244
+ Leased addresses              : 0
+ Excluded addresses             : 10
+ Pending event                  : none
+
+SW1#show interfaces Fa0/1
+FastEthernet0/1 is up, line protocol is up (connected)","DHCP pool looks correct but no bindings exist. Check if DHCP service is enabled on the router. The ip dhcp excluded-address range may exclude too many or service is disabled.",Layer 7,DHCP Service,High,"show running-config | include no service dhcp","R1(config)#service dhcp"
+CASE-009,DHCP,"Some PCs get IP addresses but PC5 and PC6 do not","DHCP pool for 192.168.1.0/24 with excluded range 192.168.1.1-192.168.1.200. Only 54 addresses available.","PC1-PC4 have DHCP addresses. PC5 and PC6 show 169.254.x.x.","R1#show ip dhcp pool
+Pool OFFICE :
+ Total addresses               : 54
+ Leased addresses              : 54
+ Excluded addresses             : 200
+
+R1#show ip dhcp binding
+IP address       Client-ID        Lease expiration        Type
+192.168.1.201    0060.3E1A.1111   Aug 29 2026 08:00 AM    Automatic
+... (54 entries)","DHCP pool exhausted. Excluded address range is too large (1-200), leaving only 54 available addresses",Layer 7,DHCP Pool Exhaustion,Medium,"show ip dhcp pool","R1(config)#ip dhcp excluded-address 192.168.1.1 192.168.1.10
+(remove old exclusion and set a smaller range)"
+CASE-010,DHCP,"PCs getting DHCP addresses but cannot reach the internet","DHCP is assigning IPs correctly but the default-router in the DHCP pool is wrong.","PCs have valid 192.168.2.x addresses but ping to 8.8.8.8 fails.","R1#show running-config | section dhcp
+ip dhcp pool NET_POOL
+ network 192.168.2.0 255.255.255.0
+ default-router 192.168.2.100
+ dns-server 8.8.8.8
+
+R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.2.1     YES manual up                    up
+
+PC1> ipconfig
+IP Address: 192.168.2.11
+Subnet Mask: 255.255.255.0
+Default Gateway: 192.168.2.100","DHCP pool default-router is 192.168.2.100 but router interface is 192.168.2.1",Layer 3,DHCP Gateway Config,High,"show running-config | section dhcp","R1(config)#ip dhcp pool NET_POOL
+R1(dhcp-config)#default-router 192.168.2.1"
+CASE-011,DHCP,"DHCP relay not forwarding requests to DHCP server on a different subnet","Server on 10.0.0.0/24, clients on 192.168.50.0/24. Router between subnets has no ip helper-address.","PCs on 192.168.50.0/24 get APIPA addresses. DHCP server on 10.0.0.5 has available leases.","R1#show running-config interface Gi0/1
+interface GigabitEthernet0/1
+ ip address 192.168.50.1 255.255.255.0
+ no ip helper-address
+
+R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     10.0.0.1        YES manual up                    up
+GigabitEthernet0/1     192.168.50.1    YES manual up                    up","Missing ip helper-address on router interface facing the client subnet",Layer 7,DHCP Relay,High,"show running-config interface Gi0/1","R1(config)#interface Gi0/1
+R1(config-if)#ip helper-address 10.0.0.5"
+CASE-012,DNS,"PCs can ping 8.8.8.8 but cannot browse to www.example.com","Simple LAN with internet access. DNS server configured on PCs.","Ping by IP works. Ping by hostname fails. nslookup times out.","PC1> ipconfig
+IP Address: 192.168.1.50
+Subnet Mask: 255.255.255.0
+Default Gateway: 192.168.1.1
+DNS Server: 192.168.1.200
+
+PC1> ping 8.8.8.8
+Reply from 8.8.8.8: bytes=32 time=1ms TTL=128
+
+PC1> ping www.example.com
+Ping request could not find host www.example.com.
+
+PC1> nslookup www.example.com
+DNS request timed out.
+Server: UnKnown","DNS server 192.168.1.200 is unreachable or does not exist on the network",Layer 7,DNS Server Configuration,Medium,"ping 192.168.1.200 and verify DNS server exists","Change DNS server on PC1 to a reachable DNS server such as 8.8.8.8 or configure a local DNS server at 192.168.1.200"
+CASE-013,DNS,"Internal hostname resolution fails but external websites work","Internal DNS server at 10.0.0.10 is configured but company server names do not resolve.","nslookup for internal.company.local fails. nslookup for google.com works.","PC1> nslookup internal.company.local
+Server: 10.0.0.10
+*** 10.0.0.10 can't find internal.company.local: Non-existent domain
+
+PC1> nslookup google.com
+Server: 10.0.0.10
+Address: 10.0.0.10
+Non-authoritative answer:
+Name: google.com
+Address: 142.250.190.14","DNS server 10.0.0.10 does not have a record for internal.company.local",Layer 7,DNS Records,Medium,"Check DNS server configuration for internal zones","Add a DNS A record for internal.company.local on the DNS server at 10.0.0.10"
+CASE-014,DNS,"All DNS queries fail after network change","DNS server IP changed from 10.0.0.10 to 10.0.0.20 but PCs still point to old IP.","No hostname resolution works. Ping by IP works fine.","PC1> ipconfig
+IP Address: 10.0.0.50
+Subnet Mask: 255.255.255.0
+Default Gateway: 10.0.0.1
+DNS Server: 10.0.0.10
+
+PC1> ping 10.0.0.20
+Reply from 10.0.0.20: bytes=32 time<1ms TTL=128
+
+PC1> ping 10.0.0.10
+Request timed out.","DNS server address on PCs is outdated (10.0.0.10 instead of 10.0.0.20)",Layer 7,DNS Configuration,Medium,"ipconfig to check DNS and ping both DNS IPs","Update DNS server setting on PCs to 10.0.0.20 or update DHCP pool dns-server to 10.0.0.20"
+CASE-015,Routing,"Network 192.168.30.0/24 is unreachable from 192.168.10.0/24","Three routers R1-R2-R3 in series. R1 has routes to R2 networks. R2 has routes to R1 and R3. R3 has 192.168.30.0/24 but R1 has no route to it.","Ping from R1 LAN to 192.168.30.x fails. Traceroute from R1 stops at R1.","R1#show ip route
+C    192.168.10.0/24 is directly connected, GigabitEthernet0/0
+C    10.0.12.0/30 is directly connected, Serial0/0/0
+S    192.168.20.0/24 [1/0] via 10.0.12.2
+
+R2#show ip route
+C    192.168.20.0/24 is directly connected, GigabitEthernet0/0
+C    10.0.12.0/30 is directly connected, Serial0/0/0
+C    10.0.23.0/30 is directly connected, Serial0/0/1
+S    192.168.10.0/24 [1/0] via 10.0.12.1
+S    192.168.30.0/24 [1/0] via 10.0.23.2","R1 is missing a static route to 192.168.30.0/24 via R2",Layer 3,Static Routing,High,"show ip route on R1","R1(config)#ip route 192.168.30.0 255.255.255.0 10.0.12.2"
+CASE-016,Routing,"OSPF neighbor relationship not forming between R1 and R2","R1 and R2 are connected on 10.0.0.0/30. Both run OSPF but are in different areas.","show ip ospf neighbor is empty on both routers.","R1#show ip ospf interface Serial0/0/0
+Serial0/0/0 is up, line protocol is up
+  Internet Address 10.0.0.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1
+
+R2#show ip ospf interface Serial0/0/0
+Serial0/0/0 is up, line protocol is up
+  Internet Address 10.0.0.2/30, Area 1
+  Process ID 1, Router ID 2.2.2.2
+
+R1#show ip ospf neighbor
+(empty)","OSPF area mismatch: R1 is in Area 0 and R2 is in Area 1 on the same link",Layer 3,OSPF Configuration,High,"show ip ospf interface on both routers","R2(config)#router ospf 1
+R2(config-router)#no network 10.0.0.0 0.0.0.3 area 1
+R2(config-router)#network 10.0.0.0 0.0.0.3 area 0"
+CASE-017,Routing,"Return traffic not reaching source network","R1 can ping R3 LAN (192.168.30.0/24) but R3 LAN PCs cannot ping R1 LAN (192.168.10.0/24). Asymmetric routing.","Ping from R1 to R3 works. Ping from PC on R3 LAN to PC on R1 LAN fails.","R3#show ip route
+C    192.168.30.0/24 is directly connected, GigabitEthernet0/0
+C    10.0.23.0/30 is directly connected, Serial0/0/0
+
+R1#show ip route
+C    192.168.10.0/24 is directly connected, GigabitEthernet0/0
+C    10.0.12.0/30 is directly connected, Serial0/0/0
+S    192.168.20.0/24 [1/0] via 10.0.12.2
+S    192.168.30.0/24 [1/0] via 10.0.12.2","R3 has no route back to 192.168.10.0/24",Layer 3,Return Route,High,"show ip route on R3","R3(config)#ip route 192.168.10.0 255.255.255.0 10.0.23.1"
+CASE-018,Routing,"RIP routes not appearing in routing table","R1 and R2 connected via 172.16.0.0/30. R1 runs RIPv2 advertising 192.168.1.0/24. R2 runs RIPv1.","R2 does not learn 192.168.1.0/24 from R1.","R1#show ip protocols
+Routing Protocol is 'rip'
+  Sending updates every 30 seconds
+  Version 2
+  Redistributing: rip
+  Networks: 192.168.1.0, 172.16.0.0
+
+R2#show ip protocols
+Routing Protocol is 'rip'
+  Sending updates every 30 seconds
+  Version 1
+  Networks: 192.168.2.0, 172.16.0.0
+
+R2#show ip route
+C    192.168.2.0/24 is directly connected, GigabitEthernet0/0
+C    172.16.0.0/30 is directly connected, Serial0/0/0","RIP version mismatch: R1 uses RIPv2 and R2 uses RIPv1. RIPv1 cannot process RIPv2 updates.",Layer 3,RIP Version,Medium,"show ip protocols on both routers","R2(config)#router rip
+R2(config-router)#version 2"
+CASE-019,Routing,"Default route not propagating to branch router","HQ router has default route to ISP. Branch router connected to HQ via OSPF does not have a default route.","Branch router cannot reach the internet. Internal OSPF routes work.","HQ#show ip route
+S*   0.0.0.0/0 [1/0] via 203.0.113.1
+C    10.0.0.0/30 is directly connected, Serial0/0/0
+O    192.168.20.0/24 [110/65] via 10.0.0.2
+
+HQ#show ip protocols
+Routing Protocol is 'ospf 1'
+  (default-information originate is not configured)
+
+Branch#show ip route
+C    192.168.20.0/24 is directly connected, GigabitEthernet0/0
+C    10.0.0.0/30 is directly connected, Serial0/0/0
+O    192.168.10.0/24 [110/65] via 10.0.0.1","HQ router is not redistributing the default route into OSPF",Layer 3,Default Route Redistribution,High,"show ip protocols on HQ router","HQ(config)#router ospf 1
+HQ(config-router)#default-information originate"
+CASE-020,ACL,"Web server on 192.168.1.100 is unreachable from external network but ping works","ACL applied on router interface blocking TCP port 80.","External users can ping 192.168.1.100 but cannot browse to it on port 80.","R1#show access-lists
+Extended IP access list 101
+    10 deny tcp any host 192.168.1.100 eq 80
+    20 permit ip any any
+
+R1#show ip interface GigabitEthernet0/0
+  Inbound access list is 101
+  Outgoing access list is not set","ACL 101 explicitly denies TCP traffic to port 80 on the web server",Layer 4,ACL Deny Rule,High,"show access-lists and show ip interface","R1(config)#ip access-list extended 101
+R1(config-ext-nacl)#no 10
+R1(config-ext-nacl)#10 permit tcp any host 192.168.1.100 eq 80"
+CASE-021,ACL,"All traffic blocked on interface despite permit statements","ACL has permit rules but implicit deny at end blocks unmatched traffic. Important traffic is not matched by any permit rule.","SSH to router works but HTTP and HTTPS traffic is blocked.","R1#show access-lists
+Extended IP access list FILTER
+    10 permit tcp any any eq 22
+    20 permit icmp any any
+
+R1#show ip interface GigabitEthernet0/1
+  Inbound access list is FILTER
+  Outgoing access list is not set","ACL FILTER only permits SSH (port 22) and ICMP. HTTP (80) and HTTPS (443) are blocked by the implicit deny all at the end.",Layer 4,ACL Implicit Deny,Medium,"show access-lists","R1(config)#ip access-list extended FILTER
+R1(config-ext-nacl)#30 permit tcp any any eq 80
+R1(config-ext-nacl)#40 permit tcp any any eq 443"
+CASE-022,ACL,"ACL applied in wrong direction causing unexpected blocking","ACL meant to filter outbound traffic is applied inbound, blocking legitimate inbound traffic.","Users on 192.168.1.0/24 cannot receive responses from 10.0.0.0/24.","R1#show access-lists
+Extended IP access list OUTBOUND_FILTER
+    10 permit tcp 192.168.1.0 0.0.0.255 any
+    20 deny ip 10.0.0.0 0.0.0.255 any
+
+R1#show ip interface GigabitEthernet0/0
+  Inbound access list is OUTBOUND_FILTER
+  Outgoing access list is not set","ACL OUTBOUND_FILTER is applied inbound on Gi0/0 instead of outbound. Rule 20 denies traffic from 10.0.0.0/24 arriving inbound.",Layer 4,ACL Direction,High,"show ip interface GigabitEthernet0/0","R1(config)#interface GigabitEthernet0/0
+R1(config-if)#no ip access-group OUTBOUND_FILTER in
+R1(config-if)#ip access-group OUTBOUND_FILTER out"
+CASE-023,ACL,"Specific host blocked despite network-wide permit","ACL has a deny for specific host before the network permit. Order of ACL rules matters.","PC at 192.168.1.50 cannot access server at 10.0.0.100 but all other 192.168.1.0 PCs can.","R1#show access-lists
+Extended IP access list SERVER_ACCESS
+    10 deny ip host 192.168.1.50 host 10.0.0.100
+    20 permit ip 192.168.1.0 0.0.0.255 host 10.0.0.100
+    30 permit ip any any
+
+R1#show ip interface GigabitEthernet0/1
+  Inbound access list is SERVER_ACCESS","ACL rule 10 explicitly denies host 192.168.1.50 from reaching 10.0.0.100 before the network-wide permit in rule 20",Layer 4,ACL Rule Order,Medium,"show access-lists","R1(config)#ip access-list extended SERVER_ACCESS
+R1(config-ext-nacl)#no 10
+(Remove the specific host deny rule if PC should have access)"
+CASE-024,NAT,"Internal hosts cannot reach external networks through NAT","NAT configured but inside/outside interfaces are not designated correctly.","Hosts on 192.168.1.0/24 cannot ping external IPs. Router has NAT rules.","R1#show ip nat translations
+(empty)
+
+R1#show running-config | section interface
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+interface GigabitEthernet0/1
+ ip address 203.0.113.1 255.255.255.0
+
+R1#show running-config | include nat
+ip nat pool MYPOOL 203.0.113.10 203.0.113.20 netmask 255.255.255.0
+ip nat inside source list 1 pool MYPOOL
+access-list 1 permit 192.168.1.0 0.0.0.255","NAT inside and outside interfaces are not configured. Missing ip nat inside on Gi0/0 and ip nat outside on Gi0/1",Layer 3,NAT Interface Designation,High,"show running-config | section interface","R1(config)#interface GigabitEthernet0/0
+R1(config-if)#ip nat inside
+R1(config)#interface GigabitEthernet0/1
+R1(config-if)#ip nat outside"
+CASE-025,NAT,"NAT overload (PAT) not translating traffic","PAT configured with wrong access list number. ACL 10 used in NAT statement but ACL 1 is defined.","Internal hosts get no NAT translations. External connectivity fails.","R1#show ip nat statistics
+Total active translations: 0
+Inside interfaces: GigabitEthernet0/0
+Outside interfaces: GigabitEthernet0/1
+
+R1#show running-config | include nat
+ip nat inside source list 10 interface GigabitEthernet0/1 overload
+
+R1#show running-config | include access-list
+access-list 1 permit 192.168.1.0 0.0.0.255","NAT references access-list 10 but only access-list 1 is defined. ACL mismatch causes no traffic to match for translation.",Layer 3,NAT ACL Mismatch,High,"show running-config | include nat and access-list","R1(config)#no ip nat inside source list 10 interface GigabitEthernet0/1 overload
+R1(config)#ip nat inside source list 1 interface GigabitEthernet0/1 overload"
+CASE-026,NAT,"Static NAT entry not working for public-facing server","Static NAT configured but with wrong internal IP address.","External users cannot reach the server via public IP 203.0.113.50.","R1#show ip nat translations
+Pro  Inside global     Inside local       Outside local      Outside global
+---  203.0.113.50      192.168.1.200      ---                ---
+
+R1#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up
+GigabitEthernet0/1     203.0.113.1     YES manual up                    up
+
+Server IP: 192.168.1.100 (not 192.168.1.200)","Static NAT maps to 192.168.1.200 but the actual server IP is 192.168.1.100",Layer 3,Static NAT Mapping,High,"show ip nat translations","R1(config)#no ip nat inside source static 192.168.1.200 203.0.113.50
+R1(config)#ip nat inside source static 192.168.1.100 203.0.113.50"
+CASE-027,NAT,"NAT pool addresses exhausted causing intermittent connectivity","NAT pool has only 2 addresses but 20+ internal hosts need translation.","Some internal hosts can access the internet, others cannot. Issue is intermittent.","R1#show ip nat translations
+Pro  Inside global     Inside local       Outside local      Outside global
+tcp  203.0.113.10      192.168.1.11       8.8.8.8            8.8.8.8
+tcp  203.0.113.11      192.168.1.12       8.8.8.8            8.8.8.8
+
+R1#show ip nat statistics
+Total active translations: 2
+Peak translations: 2
+Outside interfaces: GigabitEthernet0/1
+Inside interfaces: GigabitEthernet0/0
+Hits: 500  Misses: 350
+Expired translations: 200
+Pool NATPOOL: netmask 255.255.255.0
+        start 203.0.113.10 end 203.0.113.11
+        type generic, total addresses 2, allocated 2 (100%), misses 350","NAT pool only has 2 addresses. With 20+ hosts, pool is exhausted causing misses.",Layer 3,NAT Pool Exhaustion,High,"show ip nat statistics","R1(config)#no ip nat pool NATPOOL 203.0.113.10 203.0.113.11 netmask 255.255.255.0
+R1(config)#ip nat inside source list 1 interface GigabitEthernet0/1 overload
+(Switch to PAT/overload to support all hosts with one public IP)"
+CASE-028,Wireless,"Laptop cannot discover or connect to the wireless SSID","Wireless access point configured but SSID broadcast is disabled.","Laptop's available networks list does not show the office SSID. Other APs are visible.","AP#show dot11 radio0
+SSID: OfficeWiFi
+SSID Broadcast: Disabled
+Channel: 6
+Authentication: WPA2-PSK
+Status: Enabled","SSID broadcast is disabled. Client devices cannot discover the network unless manually configured.",Layer 2,Wireless SSID Broadcast,Medium,"show dot11 radio0 or check wireless settings","Enable SSID broadcast on the access point or manually add the SSID on the client device:
+AP(config)#dot11 ssid OfficeWiFi
+AP(config-ssid)#guest-mode (enables broadcast)"
+CASE-029,Wireless,"Client connects to WiFi but gets no IP address","Wireless client associates with AP but DHCP is not reachable through the wireless VLAN.","Client shows connected to SSID but IP is 169.254.x.x (APIPA).","AP#show dot11 associations
+Client MAC: 00:1A:2B:3C:4D:5E
+SSID: CorpWiFi
+VLAN: 100
+Status: Associated
+
+SW1#show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- ----------------------------
+1    default                          active    Fa0/1-24
+100  Wireless                         active    
+
+R1#show running-config interface Gi0/0.100
+interface GigabitEthernet0/0.100
+ encapsulation dot1Q 100
+ ip address 192.168.100.1 255.255.255.0
+ (no ip helper-address)","Wireless VLAN 100 has no DHCP relay (ip helper-address) configured on the router sub-interface, and no local DHCP pool exists for this VLAN.",Layer 7,Wireless DHCP,High,"show running-config interface for wireless VLAN sub-interface","R1(config)#interface Gi0/0.100
+R1(config-subif)#ip helper-address 10.0.0.5
+(or create a DHCP pool for 192.168.100.0/24)"
+CASE-030,Wireless,"Wireless client authenticated but cannot reach wired network resources","AP is on VLAN 100 but the trunk port to the switch does not carry VLAN 100.","WiFi client has IP 192.168.100.50 but cannot ping 192.168.1.1 (wired network gateway).","SW1#show interfaces trunk
+Port        Mode         Encapsulation  Status        Native vlan
+Fa0/24      on           802.1q         trunking      1
+Port        Vlans allowed on trunk
+Fa0/24      1-99,101-4094
+
+AP VLAN: 100
+Client IP: 192.168.100.50
+Gateway: 192.168.100.1","VLAN 100 (wireless VLAN) is not allowed on the trunk port Fa0/24 connecting the AP to the switch",Layer 2,Wireless VLAN Trunking,High,"show interfaces trunk on SW1","SW1(config)#interface Fa0/24
+SW1(config-if)#switchport trunk allowed vlan add 100"
