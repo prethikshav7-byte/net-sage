@@ -65,7 +65,7 @@ Troubleshooting Case: symptom + topology + show outputs
 
 ### Prerequisites
 - Python 3.10+
-- Google Gemini API key ([Get one here](https://makersuite.google.com/app/apikey))
+- Google Gemini API key 
 
 ### Installation
 
@@ -233,4 +233,6 @@ This project is developed for academic purposes as part of the Cisco NetSage AI 
 
 ## 👤 Author
 
-**URK25CS9030** — KITS AI Stream
+Prethiksha V : URK25CS9030 — KITS AI Stream
+
+Youtube link : https://youtu.be/Y_aJT1vEp-M   
